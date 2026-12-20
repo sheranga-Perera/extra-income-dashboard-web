@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { loginUser, registerUser, type RegisterPayload } from '../api/auth';
+import { loginUser } from '../api/auth';
 import { setAuthToken, setUnauthorizedHandler } from '../api/http';
 
 export interface UserSummary {
@@ -11,7 +11,6 @@ interface AuthContextValue {
   user: UserSummary | null;
   token: string | null;
   login: (username: string, password: string) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
 }
 
@@ -40,15 +39,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser({ username, role: 'ADMIN' });
   }, []);
 
-  const register = useCallback(async (payload: RegisterPayload) => {
-    const newToken = await registerUser(payload);
-    localStorage.setItem(STORAGE_KEY, newToken);
-    localStorage.setItem(USERNAME_KEY, payload.username);
-    setToken(newToken);
-    setAuthToken(newToken);
-    setUser({ username: payload.username, role: 'ADMIN' });
-  }, []);
-
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(USERNAME_KEY);
@@ -66,9 +56,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     token,
     login,
-    register,
     logout
-  }), [user, token, login, register, logout]);
+  }), [user, token, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

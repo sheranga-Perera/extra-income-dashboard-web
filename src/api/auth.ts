@@ -35,16 +35,4 @@ export async function loginUser(username: string, password: string): Promise<str
   return extractToken(response);
 }
 
-export interface RegisterPayload {
-  username: string;
-  password: string;
-  confirmPassword: string;
-}
 
-export async function registerUser(payload: RegisterPayload): Promise<string> {
-  const response = await apiRequest<AuthResponse>('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
-  return extractToken(response);
-}
