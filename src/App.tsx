@@ -1,10 +1,11 @@
 import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import Login from './pages/Login';
-import Register from './pages/Register';
 import AdsAdmin from './pages/AdsAdmin';
 import AdminUsers from './pages/AdminUsers';
 import DashboardConfig from './pages/DashboardConfig';
+import Moderation from './pages/Moderation';
+import AuditLog from './pages/AuditLog';
 
 const router = createBrowserRouter(
   [
@@ -49,11 +50,21 @@ const router = createBrowserRouter(
       )
     },
     {
-      path: '/register',
+      path: '/moderation',
       element: (
         <div className="app-shell">
           <NavBar />
-          <Register />
+          <Moderation />
+          <footer className="footer">Extra Income Dashboard</footer>
+        </div>
+      )
+    },
+    {
+      path: '/audit-log',
+      element: (
+        <div className="app-shell">
+          <NavBar />
+          <AuditLog />
           <footer className="footer">Extra Income Dashboard</footer>
         </div>
       )
@@ -62,5 +73,5 @@ const router = createBrowserRouter(
 );
 
 export default function App() {
-  return <RouterProvider router={router} />;
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
 }
