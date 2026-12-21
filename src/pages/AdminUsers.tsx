@@ -3,6 +3,14 @@ import { Link } from 'react-router-dom';
 import { createAdmin, deleteAdmin, listAdmins, type AdminUserResponse } from '../api/admins';
 import PasswordInput from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
+import Notice from '../components/Notice';
+import { GateCard, PageContainer, PageHeader } from '../components/Page';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function AdminUsers() {
   const { user } = useAuth();
@@ -69,70 +77,69 @@ export default function AdminUsers() {
 
   if (!user) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>Admin Users</h2>
-          <p>Login is required to manage dashboard admin users.</p>
-          <Link className="button" to="/login">Login</Link>
-        </div>
-      </div>
+      <GateCard title="Admin Users" message="Login is required to manage dashboard admin users.">
+        <Link className={buttonVariants()} to="/login">Login</Link>
+      </GateCard>
     );
   }
 
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>Admin Users</h2>
-          <p>Create and remove dashboard administrators.</p>
-        </div>
-        <div className="jobs-summary">{loading ? 'Loading...' : `${admins.length} admins`}</div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Admin Users"
+        description="Create and remove dashboard administrators."
+        aside={loading ? 'Loading...' : `${admins.length} admins`}
+      />
 
-      {error && <div className="notice notice--error">{error}</div>}
-      {success && <div className="notice">{success}</div>}
+      {error && <Notice error>{error}</Notice>}
+      {success && <Notice>{success}</Notice>}
 
-      <form className="panel jobs-search" onSubmit={handleCreate}>
-        <div className="jobs-search__fields">
-          <div className="field">
-            <label htmlFor="adminUsername">Username</label>
-            <input
-              id="adminUsername"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="adminPassword">Password</label>
-            <PasswordInput
-              id="adminPassword"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-        </div>
-        <div className="jobs-search__actions">
-          <button className="button" type="submit" disabled={submitting}>
-            {submitting ? 'Creating...' : 'Create Admin'}
-          </button>
-        </div>
-      </form>
-
-      <div className="admin-grid">
-        {admins.map((admin) => (
-          <article key={admin.id} className="job-card admin-card">
-            <div className="job-card__header">
-              <div>
-                <h3>{admin.username}</h3>
-                <p className="job-company">{admin.role}</p>
-              </div>
-              <button className="button button--ghost" type="button" onClick={() => handleDelete(admin.id)}>
-                Delete
-              </button>
+      <Card>
+        <CardContent>
+          <form className="flex flex-col gap-4 md:flex-row md:items-end" onSubmit={handleCreate}>
+            <div className="grid flex-1 gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="adminUsername">Username</FieldLabel>
+                <Input id="adminUsername" value={username} onChange={(event) => setUsername(event.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="adminPassword">Password</FieldLabel>
+                <PasswordInput id="adminPassword" value={password} onChange={(event) => setPassword(event.target.value)} />
+              </Field>
             </div>
-          </article>
-        ))}
-      </div>
-    </div>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? 'Creating...' : 'Create Admin'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card className="py-0">
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">Username</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead className="pr-4 text-right"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {admins.map((admin) => (
+                <TableRow key={admin.id}>
+                  <TableCell className="pl-4 font-medium">{admin.username}</TableCell>
+                  <TableCell><Badge variant="secondary">{admin.role}</Badge></TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <Button variant="outline" size="sm" type="button" onClick={() => handleDelete(admin.id)}>
+                      Delete
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </PageContainer>
   );
 }

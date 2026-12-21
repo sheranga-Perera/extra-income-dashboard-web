@@ -10,6 +10,13 @@ import {
   type AdSummaryResponse
 } from '../api/ads';
 import { useAuth } from '../context/AuthContext';
+import Notice from '../components/Notice';
+import { GateCard, Meta, MetaGrid, PageContainer, PageHeader } from '../components/Page';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 
 const statusOptions = ['PENDING', 'APPROVED', 'REJECTED', 'DISCONTINUED', 'ALL'] as const;
 
@@ -80,162 +87,119 @@ export default function AdsAdmin() {
     }
   };
 
-  if (!user) {
+  if (!user || !isAdmin) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>Ads Admin</h2>
-          <p>Login is required to manage ad requests.</p>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link className="button" to="/login">Login</Link>
-            <Link className="button button--ghost" to="/">Back to Home</Link>
-          </div>
-        </div>
-      </div>
+      <GateCard title="Ads Admin" message={user ? 'Admin access is required.' : 'Login is required to manage ad requests.'}>
+        {!user && <Link className={buttonVariants()} to="/login">Login</Link>}
+      </GateCard>
     );
   }
 
-  if (!isAdmin) {
-    return (
-      <div className="container">
-        <div className="panel">
-          <h2>Ads Admin</h2>
-          <p>Admin access is required.</p>
-          <Link className="button button--ghost" to="/">Back to Home</Link>
-        </div>
-      </div>
-    );
-  }
+  const metrics: [string, number | undefined][] = [
+    ['Pending', summary?.pending],
+    ['Approved', summary?.approved],
+    ['Active now', summary?.active],
+    ['Rejected', summary?.rejected],
+    ['Discontinued', summary?.discontinued]
+  ];
 
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>Ad Requests</h2>
-          <p>Approve or reject paid advertisements before they appear to job seekers.</p>
-        </div>
-        <div className="jobs-summary">
-          {loading ? 'Loading requests...' : `${requests.length} requests`}
-        </div>
+    <PageContainer>
+      <PageHeader
+        title="Ad Requests"
+        description="Approve or reject paid advertisements before they appear to job seekers."
+        aside={loading ? 'Loading requests...' : `${requests.length} requests`}
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {metrics.map(([label, value]) => (
+          <Card key={label} size="sm">
+            <CardContent className="flex flex-col gap-1">
+              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
+              <strong className="text-2xl font-bold">{value ?? 0}</strong>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      <div className="dashboard-cards">
-        <div className="metric-card">
-          <span className="metric-card__label">Pending</span>
-          <strong>{summary?.pending ?? 0}</strong>
-        </div>
-        <div className="metric-card">
-          <span className="metric-card__label">Approved</span>
-          <strong>{summary?.approved ?? 0}</strong>
-        </div>
-        <div className="metric-card">
-          <span className="metric-card__label">Active now</span>
-          <strong>{summary?.active ?? 0}</strong>
-        </div>
-        <div className="metric-card">
-          <span className="metric-card__label">Rejected</span>
-          <strong>{summary?.rejected ?? 0}</strong>
-        </div>
-        <div className="metric-card">
-          <span className="metric-card__label">Discontinued</span>
-          <strong>{summary?.discontinued ?? 0}</strong>
-        </div>
-      </div>
+      <Field className="w-full sm:w-64">
+        <FieldLabel htmlFor="adStatus">Status filter</FieldLabel>
+        <NativeSelect
+          id="adStatus"
+          className="w-full"
+          value={status}
+          onChange={(event) => setStatus(event.target.value as typeof statusOptions[number])}
+        >
+          {statusOptions.map((option) => (
+            <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
 
-      <div className="panel admin-toolbar">
-        <div className="field">
-          <label htmlFor="adStatus">Status filter</label>
-          <select
-            id="adStatus"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as typeof statusOptions[number])}
-          >
-            {statusOptions.map((option) => (
-              <option key={option} value={option}>{option}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {error && <div className="notice notice--error">{error}</div>}
-      {actionError && <div className="notice notice--error">{actionError}</div>}
+      {error && <Notice error>{error}</Notice>}
+      {actionError && <Notice error>{actionError}</Notice>}
       {!loading && requests.length === 0 && (
-        <div className="panel jobs-empty">
-          <h3>No requests found</h3>
-          <p>Try another status filter.</p>
-        </div>
+        <Card>
+          <CardHeader className="text-center">
+            <CardTitle>No requests found</CardTitle>
+            <CardDescription>Try another status filter.</CardDescription>
+          </CardHeader>
+        </Card>
       )}
 
-      <div className="admin-grid">
+      <div className="grid gap-4 md:grid-cols-2">
         {requests.map((request) => (
-          <article key={request.id} className="job-card admin-card">
-            <div className="job-card__header">
-              <div>
-                <h3>{request.adTitle}</h3>
-                <p className="job-company">{request.companyName}</p>
+          <Card key={request.id} className="bg-white">
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="text-lg">{request.adTitle}</CardTitle>
+                  <CardDescription>{request.companyName}</CardDescription>
+                </div>
+                <Badge variant={request.status === 'PENDING' ? 'default' : 'secondary'}>{request.status}</Badge>
               </div>
-              <span className="ad-badge">{request.status}</span>
-            </div>
-            <p className="job-description">{request.adDescription}</p>
-            <div className="job-meta">
-              <div>
-                <span className="job-meta__label">Contact</span>
-                <span>{request.contactPerson} • {request.contactEmail}</span>
-              </div>
-              <div>
-                <span className="job-meta__label">Visibility</span>
-                <span>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col gap-4">
+              <p className="text-sm whitespace-pre-line">{request.adDescription}</p>
+              <MetaGrid>
+                <Meta label="Contact">{request.contactPerson} • {request.contactEmail}</Meta>
+                <Meta label="Visibility">
                   {request.viewsPerDay ? `${request.viewsPerDay} views/day` : 'n/a'}
                   {request.minutesPerDay ? ` • ${request.minutesPerDay} mins/day` : ''}
-                </span>
-              </div>
-              <div>
-                <span className="job-meta__label">Type</span>
-                <span>{request.adType}</span>
-              </div>
-            </div>
-            <div className="job-tags">
-              {request.adGoal && <span className="job-tag">Goal: {request.adGoal}</span>}
-              {request.mediaUrl && <span className="job-tag">Media URL provided</span>}
-              {request.mediaContent && <span className="job-tag">Media file uploaded</span>}
-            </div>
-            <div className="admin-actions">
+                </Meta>
+                <Meta label="Type">{request.adType}</Meta>
+                <Meta label="Start date">{request.startDate ?? 'Not set'}</Meta>
+                <Meta label="End date">{request.endDate ?? 'Not set'}</Meta>
+              </MetaGrid>
+              {(request.adGoal || request.mediaUrl || request.mediaContent) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {request.adGoal && <Badge variant="secondary">Goal: {request.adGoal}</Badge>}
+                  {request.mediaUrl && <Badge variant="secondary">Media URL provided</Badge>}
+                  {request.mediaContent && <Badge variant="secondary">Media file uploaded</Badge>}
+                </div>
+              )}
+            </CardContent>
+            <CardFooter className="flex-wrap gap-2">
               {request.status === 'PENDING' && (
                 <>
-                  <div className="field">
-                    <label>Start date</label>
-                    <div className="readonly-field">{request.startDate ?? 'Not set'}</div>
-                  </div>
-                  <div className="field">
-                    <label>End date</label>
-                    <div className="readonly-field">{request.endDate ?? 'Not set'}</div>
-                  </div>
-                  <div className="admin-actions__buttons">
-                    <button className="button" type="button" onClick={() => handleApprove(request.id)}>
-                      Approve
-                    </button>
-                    <button className="button button--ghost" type="button" onClick={() => handleReject(request.id)}>
-                      Reject
-                    </button>
-                  </div>
+                  <Button type="button" onClick={() => handleApprove(request.id)}>Approve</Button>
+                  <Button variant="outline" type="button" onClick={() => handleReject(request.id)}>Reject</Button>
                 </>
               )}
               {request.status === 'APPROVED' && (
-                <div className="admin-actions__buttons">
-                  <button className="button button--danger" type="button" onClick={() => handleDiscontinue(request.id)}>
-                    Discontinue advertisement
-                  </button>
-                </div>
+                <Button variant="destructive" type="button" onClick={() => handleDiscontinue(request.id)}>
+                  Discontinue advertisement
+                </Button>
               )}
               {(request.status === 'REJECTED' || request.status === 'DISCONTINUED') && (
-                <div className="admin-actions__note">
+                <p className="text-sm text-muted-foreground">
                   No actions available for {request.status.toLowerCase()} advertisements.
-                </div>
+                </p>
               )}
-            </div>
-          </article>
+            </CardFooter>
+          </Card>
         ))}
       </div>
-    </div>
+    </PageContainer>
   );
 }

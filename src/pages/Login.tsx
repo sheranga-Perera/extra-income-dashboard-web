@@ -1,6 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PasswordInput from '../components/PasswordInput';
+import Notice from '../components/Notice';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
@@ -54,40 +59,50 @@ export default function Login() {
   };
 
   return (
-    <div className="container">
-      <form className="form" onSubmit={handleSubmit}>
-        <h2>Admin Login</h2>
-        {error && <div className="notice notice--error">{error}</div>}
-        <div className="field">
-          <label htmlFor="username">Username</label>
-          <input
-            id="username"
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              clearError('username');
-            }}
-            className={fieldErrors.username ? 'input--error' : undefined}
-          />
-          {fieldErrors.username && <span className="field__error">{fieldErrors.username}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="password">Password</label>
-          <PasswordInput
-            id="password"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              clearError('password');
-            }}
-            className={fieldErrors.password ? 'input--error' : undefined}
-          />
-          {fieldErrors.password && <span className="field__error">{fieldErrors.password}</span>}
-        </div>
-        <button className="button" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Signing in...' : 'Login'}
-        </button>
-      </form>
-    </div>
+    <main className="mx-auto w-full max-w-md px-4 py-12">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">Admin Login</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} noValidate>
+            <FieldGroup>
+              {error && <Notice error>{error}</Notice>}
+              <Field data-invalid={!!fieldErrors.username}>
+                <FieldLabel htmlFor="username">Username</FieldLabel>
+                <Input
+                  id="username"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    clearError('username');
+                  }}
+                  aria-invalid={!!fieldErrors.username}
+                />
+                {fieldErrors.username && <FieldError>{fieldErrors.username}</FieldError>}
+              </Field>
+              <Field data-invalid={!!fieldErrors.password}>
+                <FieldLabel htmlFor="password">Password</FieldLabel>
+                <PasswordInput
+                  id="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearError('password');
+                  }}
+                  aria-invalid={!!fieldErrors.password}
+                />
+                {fieldErrors.password && <FieldError>{fieldErrors.password}</FieldError>}
+              </Field>
+              <Button size="lg" type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Signing in...' : 'Login'}
+              </Button>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+    </main>
   );
 }
