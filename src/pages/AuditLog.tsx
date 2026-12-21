@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listAdminLogs, type AdminActionLog } from '../api/moderation';
 import { useAuth } from '../context/AuthContext';
+import Notice from '../components/Notice';
+import { GateCard, PageContainer, PageHeader } from '../components/Page';
+import { buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const actionLabels: Record<string, string> = {
   AD_APPROVED: 'Approved ad',
@@ -36,56 +41,54 @@ export default function AuditLog() {
 
   if (!user || !isAdmin) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>Audit log</h2>
-          <p>{user ? 'Admin access is required.' : 'Login is required to view the audit log.'}</p>
-          {!user && <Link className="button" to="/login">Login</Link>}
-        </div>
-      </div>
+      <GateCard title="Audit log" message={user ? 'Admin access is required.' : 'Login is required to view the audit log.'}>
+        {!user && <Link className={buttonVariants()} to="/login">Login</Link>}
+      </GateCard>
     );
   }
 
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>Audit log</h2>
-          <p>Every admin action, newest first (latest 200).</p>
-        </div>
-        <div className="jobs-summary">{loading ? 'Loading...' : `${logs.length} entries`}</div>
-      </div>
-      {error && <div className="notice notice--error">{error}</div>}
-      {!loading && !error && logs.length === 0 && (
-        <div className="panel jobs-empty">
-          <h3>No admin actions yet</h3>
-        </div>
-      )}
-      <div className="admin-grid">
-        {logs.map((log) => (
-          <article key={log.id} className="job-card admin-card">
-            <div className="job-card__header">
-              <div>
-                <h3>{actionLabels[log.action] ?? log.action}</h3>
-                <p className="job-company">{log.adminUsername}</p>
-              </div>
-              <span className="job-date">{new Date(log.createdAt).toLocaleString('en-LK')}</span>
-            </div>
-            <div className="job-meta">
-              <div>
-                <span className="job-meta__label">Target</span>
-                <span>{log.targetType} • {log.targetId}</span>
-              </div>
-              {log.note && (
-                <div>
-                  <span className="job-meta__label">Note</span>
-                  <span>{log.note}</span>
-                </div>
+    <PageContainer>
+      <PageHeader
+        title="Audit log"
+        description="Every admin action, newest first (latest 200)."
+        aside={loading ? 'Loading...' : `${logs.length} entries`}
+      />
+      {error && <Notice error>{error}</Notice>}
+      <Card className="py-0">
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">When</TableHead>
+                <TableHead>Admin</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Target</TableHead>
+                <TableHead className="pr-4">Note</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {!loading && !error && logs.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">No admin actions yet</TableCell>
+                </TableRow>
               )}
-            </div>
-          </article>
-        ))}
-      </div>
-    </div>
+              {logs.map((log) => (
+                <TableRow key={log.id}>
+                  <TableCell className="pl-4 text-muted-foreground">{new Date(log.createdAt).toLocaleString('en-LK')}</TableCell>
+                  <TableCell>{log.adminUsername}</TableCell>
+                  <TableCell className="font-medium">{actionLabels[log.action] ?? log.action}</TableCell>
+                  <TableCell>
+                    <span className="text-muted-foreground">{log.targetType}</span>{' '}
+                    <span className="font-mono text-xs">{log.targetId}</span>
+                  </TableCell>
+                  <TableCell className="max-w-xs pr-4 whitespace-normal">{log.note}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </PageContainer>
   );
 }

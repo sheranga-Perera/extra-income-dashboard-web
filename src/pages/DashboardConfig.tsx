@@ -7,6 +7,13 @@ import {
   type DashboardSettingResponse
 } from '../api/config';
 import { useAuth } from '../context/AuthContext';
+import Notice from '../components/Notice';
+import { GateCard, PageContainer, PageHeader } from '../components/Page';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function DashboardConfig() {
   const { user } = useAuth();
@@ -80,95 +87,89 @@ export default function DashboardConfig() {
 
   if (!user) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>Dashboard Configuration</h2>
-          <p>Login is required to manage dashboard settings.</p>
-          <Link className="button" to="/login">Login</Link>
-        </div>
-      </div>
+      <GateCard title="Dashboard Configuration" message="Login is required to manage dashboard settings.">
+        <Link className={buttonVariants()} to="/login">Login</Link>
+      </GateCard>
     );
   }
 
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>Dashboard Configuration</h2>
-          <p>Manage operational settings used by the dashboard.</p>
-        </div>
-        <div className="jobs-summary">{loading ? 'Loading...' : `${settings.length} settings`}</div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Dashboard Configuration"
+        description="Manage operational settings used by the dashboard."
+        aside={loading ? 'Loading...' : `${settings.length} settings`}
+      />
 
-      {error && <div className="notice notice--error">{error}</div>}
-      {success && <div className="notice">{success}</div>}
+      {error && <Notice error>{error}</Notice>}
+      {success && <Notice>{success}</Notice>}
 
-      <form className="panel jobs-search" onSubmit={handleSave}>
-        <div className="jobs-search__fields">
-          <div className="field">
-            <label htmlFor="settingKey">Key</label>
-            <input
-              id="settingKey"
-              placeholder="support.whatsapp"
-              value={key}
-              onChange={(event) => setKey(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="settingValue">Value</label>
-            <input
-              id="settingValue"
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="settingDescription">Description</label>
-            <input
-              id="settingDescription"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-        </div>
-        <div className="jobs-search__actions">
-          <button className="button" type="submit">Save Setting</button>
-          <button
-            className="button button--ghost"
-            type="button"
-            onClick={() => {
-              setKey('');
-              setValue('');
-              setDescription('');
-            }}
-          >
-            Clear
-          </button>
-        </div>
-      </form>
-
-      <div className="admin-grid">
-        {settings.map((setting) => (
-          <article key={setting.key} className="job-card admin-card">
-            <div className="job-card__header">
-              <div>
-                <h3>{setting.key}</h3>
-                <p className="job-company">{setting.description || 'No description'}</p>
-              </div>
-              <span className="job-date">{new Date(setting.updatedAt).toLocaleString('en-LK')}</span>
+      <Card>
+        <CardContent>
+          <form className="flex flex-col gap-4" onSubmit={handleSave}>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field>
+                <FieldLabel htmlFor="settingKey">Key</FieldLabel>
+                <Input id="settingKey" placeholder="support.whatsapp" value={key} onChange={(event) => setKey(event.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="settingValue">Value</FieldLabel>
+                <Input id="settingValue" value={value} onChange={(event) => setValue(event.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="settingDescription">Description</FieldLabel>
+                <Input id="settingDescription" value={description} onChange={(event) => setDescription(event.target.value)} />
+              </Field>
             </div>
-            <p className="job-description">{setting.value || 'No value set'}</p>
-            <div className="jobs-search__actions">
-              <button className="button button--ghost" type="button" onClick={() => handleEdit(setting)}>
-                Edit
-              </button>
-              <button className="button button--ghost" type="button" onClick={() => handleDelete(setting.key)}>
-                Delete
-              </button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit">Save Setting</Button>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => {
+                  setKey('');
+                  setValue('');
+                  setDescription('');
+                }}
+              >
+                Clear
+              </Button>
             </div>
-          </article>
-        ))}
-      </div>
-    </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card className="py-0">
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">Key</TableHead>
+                <TableHead>Value</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Updated</TableHead>
+                <TableHead className="pr-4 text-right"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {settings.map((setting) => (
+                <TableRow key={setting.key}>
+                  <TableCell className="pl-4 font-mono text-xs font-medium">{setting.key}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal break-words">{setting.value || <span className="text-muted-foreground">No value set</span>}</TableCell>
+                  <TableCell className="max-w-xs whitespace-normal text-muted-foreground">{setting.description || 'No description'}</TableCell>
+                  <TableCell className="text-muted-foreground">{new Date(setting.updatedAt).toLocaleString('en-LK')}</TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" type="button" onClick={() => handleEdit(setting)}>Edit</Button>
+                      <Button variant="outline" size="sm" type="button" onClick={() => handleDelete(setting.key)}>Delete</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </PageContainer>
   );
 }

@@ -1,7 +1,25 @@
-import { useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { dismissReport, listReports, resolveReport, type ModerationReport, type ReportStatus } from '../api/moderation';
 import { useAuth } from '../context/AuthContext';
+import Notice from '../components/Notice';
+import { GateCard, Meta, MetaGrid, PageContainer, PageHeader } from '../components/Page';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 
 const statusOptions = ['OPEN', 'RESOLVED', 'DISMISSED', 'ALL'] as const;
 type StatusOption = (typeof statusOptions)[number];
@@ -30,10 +48,13 @@ export default function Moderation() {
   const [reports, setReports] = useState<ModerationReport[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [hideJob, setHideJob] = useState<Record<string, boolean>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
+  const [decision, setDecision] = useState<{ report: ModerationReport; kind: 'resolve' | 'dismiss' } | null>(null);
+  const [note, setNote] = useState('');
+  const [hideJob, setHideJob] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // Dialog is opened from state (not a DialogTrigger), so return focus to the opening button ourselves.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const isAdmin = user?.role === 'ADMIN';
 
@@ -52,139 +73,167 @@ export default function Moderation() {
     }
   }, [isAdmin, status]);
 
-  const decide = async (report: ModerationReport, decision: 'resolve' | 'dismiss') => {
-    const note = (notes[report.id] ?? '').trim();
-    if (!note) {
-      setActionError({ id: report.id, message: 'Add a note explaining the decision.' });
+  const openDecision = (report: ModerationReport, kind: 'resolve' | 'dismiss') => {
+    openerRef.current = document.activeElement as HTMLElement | null;
+    setDecision({ report, kind });
+    setNote('');
+    setHideJob(false);
+    setActionError(null);
+  };
+
+  const decide = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!decision) {
+      return;
+    }
+    const trimmed = note.trim();
+    if (!trimmed) {
+      setActionError('Add a note explaining the decision.');
       return;
     }
     setActionError(null);
-    setBusyId(report.id);
+    setBusy(true);
     try {
-      if (decision === 'resolve') {
-        await resolveReport(report.id, note, Boolean(hideJob[report.id]));
+      if (decision.kind === 'resolve') {
+        await resolveReport(decision.report.id, trimmed, hideJob);
       } else {
-        await dismissReport(report.id, note);
+        await dismissReport(decision.report.id, trimmed);
       }
+      setDecision(null);
       load(status);
     } catch (err) {
-      setActionError({ id: report.id, message: err instanceof Error ? err.message : 'Failed to update report.' });
+      setActionError(err instanceof Error ? err.message : 'Failed to update report.');
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   };
 
   if (!user || !isAdmin) {
     return (
-      <div className="container">
-        <div className="panel">
-          <h2>Moderation</h2>
-          <p>{user ? 'Admin access is required.' : 'Login is required to review reports.'}</p>
-          {!user && <Link className="button" to="/login">Login</Link>}
-        </div>
-      </div>
+      <GateCard title="Moderation" message={user ? 'Admin access is required.' : 'Login is required to review reports.'}>
+        {!user && <Link className={buttonVariants()} to="/login">Login</Link>}
+      </GateCard>
     );
   }
 
+  const canHide = decision?.kind === 'resolve' && decision.report.targetType === 'JOB' && decision.report.jobStatus !== 'HIDDEN';
+
   return (
-    <div className="container">
-      <div className="jobs-header">
-        <div>
-          <h2>Moderation queue</h2>
-          <p>Reports from job seekers and job providers. Every decision needs a note and is written to the audit log.</p>
-        </div>
-        <div className="jobs-summary">{loading ? 'Loading reports...' : `${reports.length} reports`}</div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Moderation queue"
+        description="Reports from job seekers and job providers. Every decision needs a note and is written to the audit log."
+        aside={loading ? 'Loading reports...' : `${reports.length} reports`}
+      />
 
-      <div className="panel admin-toolbar">
-        <div className="field">
-          <label htmlFor="reportStatus">Status filter</label>
-          <select id="reportStatus" value={status} onChange={(event) => setStatus(event.target.value as StatusOption)}>
-            {statusOptions.map((option) => (
-              <option key={option} value={option}>{option}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <Field className="w-full sm:w-64">
+        <FieldLabel htmlFor="reportStatus">Status filter</FieldLabel>
+        <NativeSelect id="reportStatus" className="w-full" value={status} onChange={(event) => setStatus(event.target.value as StatusOption)}>
+          {statusOptions.map((option) => (
+            <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
 
-      {error && <div className="notice notice--error">{error}</div>}
+      {error && <Notice error>{error}</Notice>}
       {!loading && !error && reports.length === 0 && (
-        <div className="panel jobs-empty">
-          <h3>No reports</h3>
-          <p>{status === 'OPEN' ? 'The queue is empty.' : 'Try another status filter.'}</p>
-        </div>
+        <Card>
+          <CardHeader className="text-center">
+            <CardTitle>No reports</CardTitle>
+            <CardDescription>{status === 'OPEN' ? 'The queue is empty.' : 'Try another status filter.'}</CardDescription>
+          </CardHeader>
+        </Card>
       )}
 
-      <div className="admin-grid">
+      <div className="grid gap-4 md:grid-cols-2">
         {reports.map((report) => (
-          <article key={report.id} className="job-card admin-card">
-            <div className="job-card__header">
-              <div>
-                <h3>{report.targetLabel || `${targetLabels[report.targetType]} (no longer available)`}</h3>
-                <p className="job-company">
-                  {targetLabels[report.targetType] ?? report.targetType}
-                  {report.jobStatus && ` • job is ${report.jobStatus.toLowerCase()}`}
+          <Card key={report.id} className="bg-white">
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="text-lg break-words">
+                    {report.targetLabel || `${targetLabels[report.targetType]} (no longer available)`}
+                  </CardTitle>
+                  <CardDescription>
+                    {targetLabels[report.targetType] ?? report.targetType}
+                    {report.jobStatus && ` • job is ${report.jobStatus.toLowerCase()}`}
+                  </CardDescription>
+                </div>
+                <Badge variant={report.status === 'OPEN' ? 'default' : 'secondary'}>{report.status}</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col gap-4">
+              <MetaGrid>
+                <Meta label="Reason">{reasonLabels[report.reason] ?? report.reason}</Meta>
+                <Meta label="Reported by">
+                  {report.reporterName ? `${report.reporterName} • ${report.reporterUsername}` : report.reporterUsername}
+                </Meta>
+                <Meta label="Reported">{formatDateTime(report.createdAt)}</Meta>
+              </MetaGrid>
+              {report.details && <p className="text-sm whitespace-pre-line">{report.details}</p>}
+            </CardContent>
+            <CardFooter className="flex-wrap gap-2">
+              {report.status === 'OPEN' ? (
+                <>
+                  <Button type="button" onClick={() => openDecision(report, 'resolve')}>Resolve</Button>
+                  <Button variant="outline" type="button" onClick={() => openDecision(report, 'dismiss')}>Dismiss</Button>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {report.status === 'RESOLVED' ? 'Resolved' : 'Dismissed'} {formatDateTime(report.resolvedAt)}
+                  {report.resolutionNote && ` — ${report.resolutionNote}`}
                 </p>
-              </div>
-              <span className="ad-badge">{report.status}</span>
-            </div>
-            <div className="job-meta">
-              <div>
-                <span className="job-meta__label">Reason</span>
-                <span>{reasonLabels[report.reason] ?? report.reason}</span>
-              </div>
-              <div>
-                <span className="job-meta__label">Reported by</span>
-                <span>{report.reporterName ? `${report.reporterName} • ${report.reporterUsername}` : report.reporterUsername}</span>
-              </div>
-              <div>
-                <span className="job-meta__label">Reported</span>
-                <span>{formatDateTime(report.createdAt)}</span>
-              </div>
-            </div>
-            {report.details && <p className="job-description">{report.details}</p>}
-
-            {report.status === 'OPEN' ? (
-              <div className="admin-actions">
-                <div className="field">
-                  <label htmlFor={`note-${report.id}`}>Decision note</label>
-                  <textarea
-                    id={`note-${report.id}`}
-                    rows={2}
-                    maxLength={1000}
-                    value={notes[report.id] ?? ''}
-                    onChange={(event) => setNotes((prev) => ({ ...prev, [report.id]: event.target.value }))}
-                  />
-                </div>
-                {report.targetType === 'JOB' && report.jobStatus !== 'HIDDEN' && (
-                  <label className="confirm-row">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(hideJob[report.id])}
-                      onChange={(event) => setHideJob((prev) => ({ ...prev, [report.id]: event.target.checked }))}
-                    />
-                    Also hide this job from job seekers
-                  </label>
-                )}
-                {actionError?.id === report.id && <div className="notice notice--error">{actionError.message}</div>}
-                <div className="admin-actions__buttons">
-                  <button className="button" type="button" disabled={busyId === report.id} onClick={() => decide(report, 'resolve')}>
-                    Resolve
-                  </button>
-                  <button className="button button--ghost" type="button" disabled={busyId === report.id} onClick={() => decide(report, 'dismiss')}>
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="admin-actions__note">
-                {report.status === 'RESOLVED' ? 'Resolved' : 'Dismissed'} {formatDateTime(report.resolvedAt)}
-                {report.resolutionNote && ` — ${report.resolutionNote}`}
-              </div>
-            )}
-          </article>
+              )}
+            </CardFooter>
+          </Card>
         ))}
       </div>
-    </div>
+
+      <Dialog open={!!decision} onOpenChange={(open) => { if (!open) setDecision(null); }}>
+        <DialogContent
+          className="sm:max-w-md"
+          showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            openerRef.current?.focus();
+          }}
+        >
+          <form onSubmit={decide} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{decision?.kind === 'resolve' ? 'Resolve report' : 'Dismiss report'}</DialogTitle>
+              <DialogDescription className="break-words">
+                {decision?.report.targetLabel || 'Reported item'} — {decision ? reasonLabels[decision.report.reason] ?? decision.report.reason : ''}.
+                The note is shown to the reporter and written to the audit log.
+              </DialogDescription>
+            </DialogHeader>
+            {actionError && <Notice error>{actionError}</Notice>}
+            <Field>
+              <FieldLabel htmlFor="decisionNote">Decision note</FieldLabel>
+              <Textarea
+                id="decisionNote"
+                rows={3}
+                maxLength={1000}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </Field>
+            {canHide && (
+              <Field orientation="horizontal">
+                <Checkbox id="hideJob" checked={hideJob} onCheckedChange={(value) => setHideJob(value === true)} />
+                <FieldLabel htmlFor="hideJob" className="font-normal">Also hide this job from job seekers</FieldLabel>
+              </Field>
+            )}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline" type="button">Cancel</Button>
+              </DialogClose>
+              <Button type="submit" disabled={busy}>
+                {decision?.kind === 'resolve' ? 'Resolve' : 'Dismiss'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </PageContainer>
   );
 }
