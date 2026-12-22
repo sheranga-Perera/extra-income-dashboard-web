@@ -1,10 +1,12 @@
+import { Inbox, PartyPopper } from 'lucide-react';
+import EmptyState from '../components/EmptyState';
+import StatusBadge from '../components/StatusBadge';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { dismissReport, listReports, resolveReport, type ModerationReport, type ReportStatus } from '../api/moderation';
 import { useAuth } from '../context/AuthContext';
 import Notice from '../components/Notice';
 import { GateCard, Meta, MetaGrid, PageContainer, PageHeader } from '../components/Page';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -137,12 +139,9 @@ export default function Moderation() {
 
       {error && <Notice error>{error}</Notice>}
       {!loading && !error && reports.length === 0 && (
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle>No reports</CardTitle>
-            <CardDescription>{status === 'OPEN' ? 'The queue is empty.' : 'Try another status filter.'}</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState icon={status === 'OPEN' ? PartyPopper : Inbox} title="No reports">
+          {status === 'OPEN' ? 'The queue is empty.' : 'Try another status filter.'}
+        </EmptyState>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -159,7 +158,7 @@ export default function Moderation() {
                     {report.jobStatus && ` • job is ${report.jobStatus.toLowerCase()}`}
                   </CardDescription>
                 </div>
-                <Badge variant={report.status === 'OPEN' ? 'default' : 'secondary'}>{report.status}</Badge>
+                <StatusBadge status={report.status} />
               </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">

@@ -1,3 +1,6 @@
+import { CircleCheck, CirclePause, CircleX, Hourglass, Inbox, Radio, type LucideIcon } from 'lucide-react';
+import EmptyState from '../components/EmptyState';
+import StatusBadge from '../components/StatusBadge';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -95,12 +98,12 @@ export default function AdsAdmin() {
     );
   }
 
-  const metrics: [string, number | undefined][] = [
-    ['Pending', summary?.pending],
-    ['Approved', summary?.approved],
-    ['Active now', summary?.active],
-    ['Rejected', summary?.rejected],
-    ['Discontinued', summary?.discontinued]
+  const metrics: [string, number | undefined, LucideIcon, string][] = [
+    ['Pending', summary?.pending, Hourglass, 'bg-amber-100 text-amber-700'],
+    ['Approved', summary?.approved, CircleCheck, 'bg-emerald-100 text-emerald-700'],
+    ['Active now', summary?.active, Radio, 'bg-sky-100 text-sky-700'],
+    ['Rejected', summary?.rejected, CircleX, 'bg-red-100 text-red-700'],
+    ['Discontinued', summary?.discontinued, CirclePause, 'bg-slate-100 text-slate-600']
   ];
 
   return (
@@ -112,11 +115,16 @@ export default function AdsAdmin() {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {metrics.map(([label, value]) => (
+        {metrics.map(([label, value, Icon, tone]) => (
           <Card key={label} size="sm">
-            <CardContent className="flex flex-col gap-1">
-              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
-              <strong className="text-2xl font-bold">{value ?? 0}</strong>
+            <CardContent className="flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
+                <strong className="text-2xl font-bold">{value ?? 0}</strong>
+              </div>
+              <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
             </CardContent>
           </Card>
         ))}
@@ -139,12 +147,7 @@ export default function AdsAdmin() {
       {error && <Notice error>{error}</Notice>}
       {actionError && <Notice error>{actionError}</Notice>}
       {!loading && requests.length === 0 && (
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle>No requests found</CardTitle>
-            <CardDescription>Try another status filter.</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState icon={Inbox} title="No requests found">Try another status filter.</EmptyState>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -156,7 +159,7 @@ export default function AdsAdmin() {
                   <CardTitle className="text-lg">{request.adTitle}</CardTitle>
                   <CardDescription>{request.companyName}</CardDescription>
                 </div>
-                <Badge variant={request.status === 'PENDING' ? 'default' : 'secondary'}>{request.status}</Badge>
+                <StatusBadge status={request.status} />
               </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
