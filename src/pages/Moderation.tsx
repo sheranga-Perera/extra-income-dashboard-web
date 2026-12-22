@@ -1,3 +1,5 @@
+import Pager from '../components/Pager';
+import type { PageResponse } from '../api/http';
 import { Inbox, PartyPopper } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
 import StatusBadge from '../components/StatusBadge';
@@ -47,7 +49,9 @@ const formatDateTime = (value: string | null) => (value ? new Date(value).toLoca
 export default function Moderation() {
   const { user } = useAuth();
   const [status, setStatus] = useState<StatusOption>('OPEN');
-  const [reports, setReports] = useState<ModerationReport[]>([]);
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState<PageResponse<ModerationReport> | null>(null);
+  const reports = data?.content ?? [];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [decision, setDecision] = useState<{ report: ModerationReport; kind: 'resolve' | 'dismiss' } | null>(null);
@@ -60,20 +64,27 @@ export default function Moderation() {
 
   const isAdmin = user?.role === 'ADMIN';
 
-  const load = (nextStatus: StatusOption) => {
+  const load = (nextStatus: StatusOption, nextPage = page) => {
     setLoading(true);
     setError(null);
-    listReports(nextStatus === 'ALL' ? undefined : (nextStatus as ReportStatus))
-      .then(setReports)
+    listReports(nextStatus === 'ALL' ? undefined : (nextStatus as ReportStatus), nextPage)
+      .then((nextData) => {
+        // Deciding the last report on the last page empties it: step back.
+        if (nextData.content.length === 0 && nextData.page > 0) {
+          setPage(Math.max(0, nextData.totalPages - 1));
+          return;
+        }
+        setData(nextData);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load reports.'))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     if (isAdmin) {
-      load(status);
+      load(status, page);
     }
-  }, [isAdmin, status]);
+  }, [isAdmin, status, page]);
 
   const openDecision = (report: ModerationReport, kind: 'resolve' | 'dismiss') => {
     openerRef.current = document.activeElement as HTMLElement | null;
@@ -125,12 +136,12 @@ export default function Moderation() {
       <PageHeader
         title="Moderation queue"
         description="Reports from job seekers and job providers. Every decision needs a note and is written to the audit log."
-        aside={loading ? 'Loading reports...' : `${reports.length} reports`}
+        aside={loading ? 'Loading reports...' : `${data?.totalElements ?? 0} reports`}
       />
 
       <Field className="w-full sm:w-64">
         <FieldLabel htmlFor="reportStatus">Status filter</FieldLabel>
-        <NativeSelect id="reportStatus" className="w-full" value={status} onChange={(event) => setStatus(event.target.value as StatusOption)}>
+        <NativeSelect id="reportStatus" className="w-full" value={status} onChange={(event) => { setStatus(event.target.value as StatusOption); setPage(0); }}>
           {statusOptions.map((option) => (
             <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>
           ))}
@@ -187,6 +198,7 @@ export default function Moderation() {
           </Card>
         ))}
       </div>
+      <Pager data={data} onPage={setPage} disabled={loading} />
 
       <Dialog open={!!decision} onOpenChange={(open) => { if (!open) setDecision(null); }}>
         <DialogContent

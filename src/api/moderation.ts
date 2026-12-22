@@ -1,4 +1,4 @@
-import { apiRequest } from './http';
+import { apiRequest, query, type PageResponse } from './http';
 
 export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
 
@@ -31,9 +31,8 @@ export interface AdminActionLog {
   createdAt: string;
 }
 
-export function listReports(status?: ReportStatus): Promise<ModerationReport[]> {
-  const suffix = status ? `?status=${status}` : '';
-  return apiRequest(`/moderation/reports${suffix}`);
+export function listReports(status: ReportStatus | undefined, page: number): Promise<PageResponse<ModerationReport>> {
+  return apiRequest(`/moderation/reports${query({ status, page })}`);
 }
 
 export function resolveReport(id: string, note: string, hideJob: boolean): Promise<ModerationReport> {
@@ -50,6 +49,6 @@ export function dismissReport(id: string, note: string): Promise<ModerationRepor
   });
 }
 
-export function listAdminLogs(): Promise<AdminActionLog[]> {
-  return apiRequest('/moderation/logs');
+export function listAdminLogs(page: number): Promise<PageResponse<AdminActionLog>> {
+  return apiRequest(`/moderation/logs${query({ page })}`);
 }

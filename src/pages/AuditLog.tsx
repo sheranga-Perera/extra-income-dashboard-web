@@ -1,3 +1,5 @@
+import Pager from '../components/Pager';
+import type { PageResponse } from '../api/http';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listAdminLogs, type AdminActionLog } from '../api/moderation';
@@ -23,7 +25,9 @@ const actionLabels: Record<string, string> = {
 
 export default function AuditLog() {
   const { user } = useAuth();
-  const [logs, setLogs] = useState<AdminActionLog[]>([]);
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState<PageResponse<AdminActionLog> | null>(null);
+  const logs = data?.content ?? [];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isAdmin = user?.role === 'ADMIN';
@@ -33,11 +37,11 @@ export default function AuditLog() {
       return;
     }
     setLoading(true);
-    listAdminLogs()
-      .then(setLogs)
+    listAdminLogs(page)
+      .then(setData)
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load the audit log.'))
       .finally(() => setLoading(false));
-  }, [isAdmin]);
+  }, [isAdmin, page]);
 
   if (!user || !isAdmin) {
     return (
@@ -51,8 +55,8 @@ export default function AuditLog() {
     <PageContainer>
       <PageHeader
         title="Audit log"
-        description="Every admin action, newest first (latest 200)."
-        aside={loading ? 'Loading...' : `${logs.length} entries`}
+        description="Every admin action, newest first."
+        aside={loading ? 'Loading...' : `${data?.totalElements ?? 0} entries`}
       />
       {error && <Notice error>{error}</Notice>}
       <Card className="py-0">
@@ -89,6 +93,7 @@ export default function AuditLog() {
           </Table>
         </CardContent>
       </Card>
+      <Pager data={data} onPage={setPage} disabled={loading} />
     </PageContainer>
   );
 }
