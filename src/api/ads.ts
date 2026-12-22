@@ -1,4 +1,4 @@
-import { apiRequest } from './http';
+import { apiRequest, query, type PageResponse } from './http';
 
 export interface ActiveAdResponse {
   id: string;
@@ -63,9 +63,8 @@ export async function createAdRequest(payload: AdRequestPayload): Promise<AdRequ
   });
 }
 
-export async function listAdRequests(status?: string): Promise<AdRequestResponse[]> {
-  const suffix = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiRequest(`/ads/requests${suffix}`);
+export async function listAdRequests(status: string | undefined, page: number): Promise<PageResponse<AdRequestResponse>> {
+  return apiRequest(`/ads/requests${query({ status, page })}`);
 }
 
 export async function fetchAdSummary(): Promise<AdSummaryResponse> {

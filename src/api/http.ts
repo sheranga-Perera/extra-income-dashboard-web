@@ -67,3 +67,22 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+/** One page of a list endpoint (backend `PageResponse`). */
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** `?a=1&page=0` from the given params, skipping empty values. */
+export function query(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}

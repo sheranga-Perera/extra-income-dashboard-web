@@ -1,3 +1,5 @@
+import Pager from '../components/Pager';
+import type { PageResponse } from '../api/http';
 import { CircleCheck, CirclePause, CircleX, Hourglass, Inbox, Radio, type LucideIcon } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
 import StatusBadge from '../components/StatusBadge';
@@ -26,7 +28,9 @@ const statusOptions = ['PENDING', 'APPROVED', 'REJECTED', 'DISCONTINUED', 'ALL']
 export default function AdsAdmin() {
   const { user } = useAuth();
   const [status, setStatus] = useState<(typeof statusOptions)[number]>('PENDING');
-  const [requests, setRequests] = useState<AdRequestResponse[]>([]);
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState<PageResponse<AdRequestResponse> | null>(null);
+  const requests = data?.content ?? [];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -34,18 +38,23 @@ export default function AdsAdmin() {
 
   const isAdmin = user?.role === 'ADMIN';
 
-  const loadRequests = (nextStatus: typeof statusOptions[number]) => {
+  const loadRequests = (nextStatus: typeof statusOptions[number], nextPage = page) => {
     if (!isAdmin) {
       return;
     }
     setLoading(true);
     setError(null);
     Promise.all([
-      listAdRequests(nextStatus === 'ALL' ? undefined : nextStatus),
+      listAdRequests(nextStatus === 'ALL' ? undefined : nextStatus, nextPage),
       fetchAdSummary()
     ])
-      .then(([data, nextSummary]) => {
-        setRequests(data);
+      .then(([nextData, nextSummary]) => {
+        // An action can empty the last page: step back to the new last page.
+        if (nextData.content.length === 0 && nextData.page > 0) {
+          setPage(Math.max(0, nextData.totalPages - 1));
+          return;
+        }
+        setData(nextData);
         setSummary(nextSummary);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load requests.'))
@@ -54,11 +63,11 @@ export default function AdsAdmin() {
 
   useEffect(() => {
     if (!isAdmin) {
-      setRequests([]);
+      setData(null);
       return;
     }
-    loadRequests(status);
-  }, [isAdmin, status]);
+    loadRequests(status, page);
+  }, [isAdmin, status, page]);
 
   const handleApprove = async (id: string) => {
     setActionError(null);
@@ -111,7 +120,7 @@ export default function AdsAdmin() {
       <PageHeader
         title="Ad Requests"
         description="Approve or reject paid advertisements before they appear to job seekers."
-        aside={loading ? 'Loading requests...' : `${requests.length} requests`}
+        aside={loading ? 'Loading requests...' : `${data?.totalElements ?? 0} requests`}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -136,7 +145,7 @@ export default function AdsAdmin() {
           id="adStatus"
           className="w-full"
           value={status}
-          onChange={(event) => setStatus(event.target.value as typeof statusOptions[number])}
+          onChange={(event) => { setStatus(event.target.value as typeof statusOptions[number]); setPage(0); }}
         >
           {statusOptions.map((option) => (
             <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>
@@ -203,6 +212,7 @@ export default function AdsAdmin() {
           </Card>
         ))}
       </div>
+      <Pager data={data} onPage={setPage} disabled={loading} />
     </PageContainer>
   );
 }
