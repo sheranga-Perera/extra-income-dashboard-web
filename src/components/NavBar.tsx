@@ -1,4 +1,4 @@
-import { History, LogIn, LogOut, Megaphone, Settings, ShieldAlert, ShieldCheck, UsersRound, type LucideIcon } from 'lucide-react';
+import { History, ListChecks, LogIn, LogOut, Megaphone, Settings, ShieldAlert, ShieldCheck, UsersRound, type LucideIcon } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +10,7 @@ const links: [string, string, LucideIcon][] = [
   ['/', 'Ads', Megaphone],
   ['/moderation', 'Moderation', ShieldAlert],
   ['/audit-log', 'Audit log', History],
+  ['/metadata', 'Metadata', ListChecks],
   ['/admins', 'Admins', UsersRound],
   ['/config', 'Config', Settings]
 ];

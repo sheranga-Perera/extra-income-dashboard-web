@@ -20,7 +20,11 @@ const actionLabels: Record<string, string> = {
   SETTING_DELETED: 'Deleted setting',
   REPORT_RESOLVED: 'Resolved report',
   REPORT_DISMISSED: 'Dismissed report',
-  JOB_HIDDEN: 'Hid job'
+  JOB_HIDDEN: 'Hid job',
+  METADATA_ADDED: 'Added metadata',
+  METADATA_UPDATED: 'Updated metadata',
+  METADATA_HIDDEN: 'Hid metadata',
+  METADATA_RESTORED: 'Restored metadata'
 };
 
 export default function AuditLog() {
