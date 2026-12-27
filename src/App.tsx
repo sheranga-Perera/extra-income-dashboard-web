@@ -7,6 +7,7 @@ import AdminUsers from './pages/AdminUsers';
 import DashboardConfig from './pages/DashboardConfig';
 import Moderation from './pages/Moderation';
 import AuditLog from './pages/AuditLog';
+import Metadata from './pages/Metadata';
 
 function Shell({ children }: { children: ReactNode }) {
   return (
@@ -26,7 +27,8 @@ const pages: [string, ReactNode][] = [
   ['/admins', <AdminUsers />],
   ['/config', <DashboardConfig />],
   ['/moderation', <Moderation />],
-  ['/audit-log', <AuditLog />]
+  ['/audit-log', <AuditLog />],
+  ['/metadata', <Metadata />]
 ];
 
 const router = createBrowserRouter(pages.map(([path, page]) => ({ path, element: <Shell>{page}</Shell> })));
